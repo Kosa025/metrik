@@ -43,6 +43,7 @@ export default async function Overview() {
       <p className="verdict">{verdict}</p>
       <div className="hero-pair">{pair.map((v,i)=>v ? <Link key={v.customer.customer_id} href={`/customers/${v.customer.customer_id}`} className="hero-account">
         <div className="flex items-center gap-2 flex-wrap"><h3>{v.customer.display_name ?? "Missing data"}</h3><span className="pill status-badge">{v.customer.customer_status ?? "Missing data"}</span></div>
+        <div className="value-evidence">Value: {v.part5?.value?.value_classification ?? "Unavailable"} · Evidence: {v.part5?.value?.value_evidence_type ?? "Unavailable"}</div>
         <div className="rate-line"><span>Success rate</span><strong><Value value={formatPercent(v.successRate)}/></strong></div>
         <RateBar rate={v.successRate}/>
         <div className="hero-stats"><div><span>Credits per success</span><strong><Value value={formatNumber(v.creditsPerSuccess)}/></strong></div>

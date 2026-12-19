@@ -1,36 +1,38 @@
 {
-    "name":  "metrik",
-    "version":  "0.1.0",
-    "private":  true,
-    "scripts":  {
-                    "dev":  "next dev",
-                    "build":  "next build",
-                    "start":  "next start",
-                    "lint":  "eslint ."
-                },
-    "dependencies":  {
-                         "next":  "latest",
-                         "react":  "latest",
-                         "react-dom":  "latest",
-                         "lucide-react":  "latest",
-                         "recharts":  "latest",
-                         "clsx":  "latest",
-                         "tailwind-merge":  "latest",
-                         "class-variance-authority":  "latest",
-                         "radix-ui":  "latest",
-                         "tw-animate-css":  "latest",
-                         "shadcn":  "latest",
-                         "server-only":  "latest",
-                         "geist":  "latest"
-                     },
-    "devDependencies":  {
-                            "typescript":  "5.9.3",
-                            "@types/node":  "latest",
-                            "@types/react":  "latest",
-                            "@types/react-dom":  "latest",
-                            "tailwindcss":  "latest",
-                            "@tailwindcss/postcss":  "latest",
-                            "eslint":  "latest",
-                            "eslint-config-next":  "latest"
-                        }
+    "name": "metrik",
+    "version": "0.1.0",
+    "private": true,
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "lint": "eslint ."
+    },
+    "dependencies": {
+        "ai": "^7.1.15",
+        "class-variance-authority": "latest",
+        "clsx": "latest",
+        "geist": "latest",
+        "lucide-react": "latest",
+        "next": "latest",
+        "radix-ui": "latest",
+        "react": "latest",
+        "react-dom": "latest",
+        "recharts": "latest",
+        "server-only": "latest",
+        "shadcn": "latest",
+        "tailwind-merge": "latest",
+        "tw-animate-css": "latest",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@tailwindcss/postcss": "latest",
+        "@types/node": "latest",
+        "@types/react": "latest",
+        "@types/react-dom": "latest",
+        "eslint": "latest",
+        "eslint-config-next": "latest",
+        "tailwindcss": "latest",
+        "typescript": "5.9.3"
+    }
 }

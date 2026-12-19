@@ -37,7 +37,7 @@ export function Shell({children,meta}:{children:React.ReactNode;meta:Meta}) {
     <div className="workspace">
       <header className="topbar"><h1 className="font-semibold text-lg">{title}</h1><div className="flex items-center gap-3 flex-wrap">
 
-        {meta.data_origin === "synthetic" && <span className="pill bg-zinc-800 text-zinc-400">Synthetic data</span>}
+        <span className="pill bg-zinc-800 text-zinc-400">Synthetic demo</span>
         <button className="primary" aria-expanded={open} onClick={()=>setOpen(!open)}><Sparkles size={15} aria-hidden="true"/> Ask Metrik <kbd className="text-xs muted">Ctrl+J</kbd></button>
       </div></header>
       <main id="main-content" className="content">{children}</main>

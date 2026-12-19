@@ -1,4 +1,4 @@
-﻿import type { Assumptions, MetrikData, ValueItem } from "./types";
+import type { Assumptions, MetrikData, ValueItem } from "./types";
 
 function divide(a: number | null | undefined, b: number | null | undefined) {
   return a == null || b == null || b === 0 ? null : a / b;
@@ -12,10 +12,11 @@ export function getCustomerView(data: MetrikData, id: string) {
   const recommendations = data.recommendations.filter(x => x.customer_id === id);
   const evidence = data.evidence.filter(x => x.customer_id === id);
   const events = data.events.filter(x => x.customer_id === id).sort((a,b) => (a.date ?? "").localeCompare(b.date ?? ""));
+  const part5 = data.part5?.dataset_scope === "preview_v2" ? data.part5.accounts.find(x => x.customer_id === id && x.dataset_scope === "preview_v2") : undefined;
   const segment = data.segments.find(x => x.customer_ids?.includes(id));
   const records = [customer, discovery, usage, profitability, ...recommendations, ...evidence, ...events, segment];
   const missingFields = [...new Set(records.flatMap(record => record ? Object.entries(record).filter(([,v]) => v === null).map(([k]) => k) : []))];
-  return { customer, discovery, usage, profitability, recommendations, evidence, events, segment, missingFields,
+  return { customer, discovery, usage, profitability, recommendations, evidence, events, segment, part5, missingFields,
     creditUtilisation: divide(usage?.credits_consumed, usage?.total_credits),
     successRate: divide(usage?.tasks_successful, usage?.tasks_attempted),
     creditsPerSuccess: divide(usage?.credits_consumed, usage?.tasks_successful),
@@ -31,41 +32,52 @@ export function burnSignal(view: CustomerView) {
   return view.successRate == null ? "unknown" : view.successRate >= 0.85 ? "value" : view.successRate < 0.5 ? "struggle" : "mixed";
 }
 export function getValueRealisation(view: CustomerView, data: MetrikData) {
-  const entry = data.value_realisation?.find(x => x.customer_id === view.customer.customer_id);
-  if (entry) return { reasonsToStay: entry.reasons_to_stay, reasonsToLeave: entry.reasons_to_leave, valueIndicators: entry.value_indicators, unresolvedFriction: entry.unresolved_friction, workflowSuggestions: entry.workflow_suggestions, nextActions: entry.next_actions, source: "backend" as const };
-  const reasonsToStay: ValueItem[] = [], reasonsToLeave: ValueItem[] = [], valueIndicators: ValueItem[] = [], unresolvedFriction: ValueItem[] = [], workflowSuggestions: ValueItem[] = [], nextActions: ValueItem[] = [];
-  const evidence_ids = view.evidence.map(x => x.evidence_id);
-  const item = (text: string): ValueItem => ({ text, evidence_ids });
-  const u = view.usage;
-  if (view.successRate != null && view.successRate >= .85) reasonsToStay.push(item(`${u?.tasks_successful} of ${u?.tasks_attempted} tasks succeed`));
-  if (view.profitability?.contribution_amount != null && view.profitability.contribution_amount > 0) reasonsToStay.push(item("Positive contribution"));
-  if (view.creditUtilisation != null && view.creditUtilisation >= .7 && view.successRate != null && view.successRate >= .85) reasonsToStay.push(item("High credit utilisation with successful tasks"));
-  if (view.successRate != null && view.successRate < .5 && u?.tasks_failed != null) reasonsToLeave.push(item(`${u.tasks_failed} of ${u.tasks_attempted} tasks fail`));
-  if (view.adoption != null && view.adoption < .5) reasonsToLeave.push(item(`${u?.active_users} of ${view.discovery?.expected_users} planned users active`));
-  if (view.customer.customer_status === "cancelled") view.evidence.forEach(e => { if (e.claim) reasonsToLeave.push({text: e.claim, evidence_ids: [e.evidence_id]}); });
-  for (const [label, value, percent] of [["Success rate",view.successRate,true],["Credits per success",view.creditsPerSuccess,false],["Adoption",view.adoption,true],["Credit utilisation",view.creditUtilisation,true],["Contribution margin",view.contributionMargin,true]] as const) {
-    if (value != null) valueIndicators.push(item(`${label}: ${(percent ? value * 100 : value).toFixed(1)}${percent ? "%" : ""}`));
-  }
-  if (u?.tasks_failed != null && u.tasks_failed > 0) unresolvedFriction.push(item(`${u.tasks_failed} failed tasks`));
-  if (view.missingFields.length) unresolvedFriction.push(item(`Missing fields: ${view.missingFields.join(", ")}`));
-  view.evidence.forEach(e => { if (e.claim && /integration/i.test(e.claim)) unresolvedFriction.push({text:e.claim,evidence_ids:[e.evidence_id]}); });
-  if (evidence_ids.length) {
-    const suggestion = view.customer.customer_status === "cancelled" ? "Check the new integration against the original requirement" : burnSignal(view) === "struggle" ? "Fix the failing workflow before expanding" : burnSignal(view) === "value" ? "Roll out the working workflow to the remaining planned users" : null;
-    if (suggestion) workflowSuggestions.push(item(suggestion));
-  }
-  view.recommendations.forEach(r => { if (r.reasoning) nextActions.push(item(r.reasoning)); });
-  return { reasonsToStay, reasonsToLeave, valueIndicators, unresolvedFriction, workflowSuggestions, nextActions, source: "derived" as const };
+  const account = data.part5?.dataset_scope === "preview_v2"
+    ? data.part5.accounts.find(a => a.customer_id === view.customer.customer_id && a.dataset_scope === "preview_v2")
+    : undefined;
+  const value = account?.value;
+  const evidence_ids = value?.supporting_evidence_ids ?? [];
+  const items = (texts: string[] | undefined): ValueItem[] => (texts ?? []).map(text => ({text, evidence_ids}));
+  return {
+    source: value ? "part5" as const : "unavailable" as const,
+    valueClassification: value?.value_classification ?? null,
+    valueEvidenceType: value?.value_evidence_type ?? null,
+    value, matrix: account?.matrix ?? null, timeToValue: account?.time_to_value ?? null,
+    diagnosis: account?.diagnosis ?? null, workflows: account?.workflows ?? [],
+    reasonsToStay: items(value?.positive_indicators),
+    reasonsToLeave: items(value?.negative_indicators),
+    valueIndicators: items(value?.achieved_objectives),
+    unresolvedFriction: items(value?.unmet_objectives),
+    workflowSuggestions: (account?.workflows ?? []).map(w => ({text: w.recommended_workflow ?? "Unavailable", evidence_ids: w.supporting_evidence_ids})),
+    nextActions: (account?.diagnosis?.corrective_actions ?? []).map(text => ({text, evidence_ids: account?.diagnosis?.evidence_ids ?? []}))
+  };
 }
 export function getPortfolioValueRealisation(data: MetrikData) {
   const stay = new Map<string,string[]>(), leave = new Map<string,string[]>();
   for (const view of getAllCustomerViews(data)) {
     const value = getValueRealisation(view,data);
     const add = (map: Map<string,string[]>, items: ValueItem[]) => items.forEach(item => map.set(item.text,[...(map.get(item.text) ?? []),view.customer.customer_id]));
-    if (burnSignal(view) === "value") add(stay,value.reasonsToStay);
-    if (burnSignal(view) === "struggle" || view.customer.customer_status === "cancelled") add(leave,value.reasonsToLeave);
+    if (value.valueClassification === "HIGH_VALUE") add(stay,value.reasonsToStay);
+    if (value.valueClassification === "LOW_VALUE" || view.customer.customer_status === "cancelled") add(leave,value.reasonsToLeave);
   }
   const ranked = (map: Map<string,string[]>) => [...map].map(([text,ids]) => ({text,count:ids.length,customer_ids:ids})).sort((a,b) => b.count-a.count);
   return { reasonsToStay: ranked(stay), reasonsToLeave: ranked(leave) };
+}
+export function getPart5Insights(data: MetrikData) {
+  const part5 = data.part5?.dataset_scope === "preview_v2" ? data.part5 : null;
+  const comparable = (part5?.segments ?? []).filter(s => s.financial_sample_size >= 3 && s.customer_count > 0 && s.financial_sample_size / s.customer_count >= .75 && s.contribution_margin != null && s.currency && s.period);
+  const commonBasis = new Set(comparable.map(s => `${s.currency}:${s.period}`)).size === 1;
+  return {
+    segments: (part5?.segments ?? []).map(segment => ({
+      ...segment,
+      rank: commonBasis && comparable.includes(segment)
+        ? segment.rank : null
+    })),
+    successPatterns: part5?.success_patterns ?? [],
+    investigations: part5?.negative_icp ?? [],
+    recurring: part5?.recurring ?? null,
+    publicReference: part5?.public_reference ?? null
+  };
 }
 export function projectCredits(view: CustomerView, assumptions: Assumptions, overrides: Partial<Assumptions> = {}) {
   const { target_adoption_pct: t, credit_reduction_pct: r, plan_capacity_multiplier: m } = { ...assumptions, ...overrides };
@@ -78,7 +90,7 @@ export function getOverviewTotals(data: MetrikData) {
   const sum = (values: (number | null | undefined)[]) => values.some(v => v != null) ? values.reduce<number>((a,v) => a+(v ?? 0),0) : null;
   const contributions = active.map(v => v.profitability?.contribution_amount);
   return {
-    revenue: sum(active.map(v => v.profitability?.subscription_revenue)),
+    revenue: data.part5?.dataset_scope === "preview_v2" ? data.part5.recurring.active_mrr : sum(active.map(v => v.profitability?.subscription_revenue)),
     contribution: sum(contributions), skipped: contributions.filter(v => v == null).length,
     risk: sum(data.recommendations.filter(r => r.impact_type === "risk").map(r => r.estimated_impact)),
     recover: sum(data.recommendations.filter(r => r.pillar === "Recover").map(r => r.estimated_impact)),

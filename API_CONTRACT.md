@@ -1,3 +1,5 @@
+OBSOLETE
+
 # Metrik API contract (frontend and backend)
 
 Version 0.2. Frontend: Maciej. Backend and AI agent: Emaan.

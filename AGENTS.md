@@ -9,8 +9,8 @@ Metrik is "the AI Customer Brain" for go-to-market (GTM) teams at AI products th
 Core insight: the same credit burn can mean opposite things. Some customers burn credits because they get real value. Others burn credits on failing workflows and are about to churn. Metrik tells them apart and recommends what to do, grouped in four pillars: Protect, Recover, Grow and Data check.
 
 This repo is the frontend. A teammate (Emaan) builds the backend, the AI agent and the data. We build against:
-- `data/metrik-demo.json`: the shared data contract (envelope with success, data, error, meta). Schema 0.2-preview.
-- `API_CONTRACT.md`: the data endpoint and the Ask Metrik chat streaming format.
+- `data/metrik-intelligence-v3.json`: the default preview snapshot. `data/metrik-demo.json` is the legacy fallback.
+- `handoff/docs/`: the current data and chat integration contracts. `API_CONTRACT.md` is obsolete.
 
 All data is synthetic. UI copy is in English.
 
@@ -37,36 +37,20 @@ All data is synthetic. UI copy is in English.
 - Mark nullable fields as `| null`. Use string literal unions for known enums (customer_status, action, pillar, priority, impact_type, event type, segment_type, approval_status, delivery_status), but handle unknown strings without crashing.
 
 ### `data.ts` (server only)
-- `getMetrikData()`: if `process.env.METRIK_DATA_URL` is set, fetch it (revalidate every 60 seconds) and expect the same envelope. Otherwise import `data/metrik-demo.json`.
-- If `success` is false, throw a readable error that the page error boundary shows.
 
-### `selectors.ts` (pure functions)
-- `getCustomerView(data, id)`: joins customer, discovery, usage, profitability, recommendations, evidence, events (sorted by date) and segment (the segment whose `customer_ids` include the id).
-- `getAllCustomerViews(data)`.
-- Derived metrics. Each returns null if any input is null or a divisor is 0:
-  - `creditUtilisation` = credits_consumed / total_credits
-  - `successRate` = tasks_successful / tasks_attempted
-  - `creditsPerSuccess` = credits_consumed / tasks_successful
-  - `adoption` = active_users / expected_users
-  - `contributionMargin` = contribution_amount / subscription_revenue
-  - `missingFields`: names of null fields across the joined records
-- `burnSignal(view)`: "value" if successRate >= 0.85, "struggle" if successRate < 0.5, "mixed" otherwise, "unknown" if successRate is null. This powers the "same credit burn, opposite meaning" story.
-- Overview totals (see the Overview page).
-- `getValueRealisation(view, data)`: returns `{ reasonsToStay, reasonsToLeave, valueIndicators, unresolvedFriction, workflowSuggestions, nextActions, source }`. Each item is `{ text, evidence_ids }`.
-  - If `data.value_realisation` exists and has an entry for this customer (see API_CONTRACT.md), use it as is and set `source = "backend"`.
-  - Otherwise derive it from existing fields only and set `source = "derived"`:
-    - reasonsToStay: success rate >= 0.85 ("96 of 100 tasks succeed"), positive contribution, high credit utilisation together with high success.
-    - reasonsToLeave: success rate < 0.5 ("68 of 100 tasks fail"), adoption < 0.5 ("5 of 20 planned users active"), status cancelled plus the evidence claim.
-    - valueIndicators: success rate, credits per success, adoption, credit utilisation, contribution margin.
-    - unresolvedFriction: failed tasks, missing data fields, integration gaps mentioned in evidence claims.
-    - workflowSuggestions: only when evidence exists. Struggle: "Fix the failing workflow before expanding". Value: "Roll out the working workflow to the remaining planned users". Cancelled: "Check the new integration against the original requirement".
-    - nextActions: the customer's recommendations.
-  - Attach the customer's real evidence_ids to every item. If nothing can be derived, return empty lists, never invented text.
-- `getPortfolioValueRealisation(data)`: aggregates across customers: most common reasons to stay among "value" customers, most common reasons to leave among "struggle" and cancelled customers, with counts.
-- `projectCredits(view, assumptions, overrides)`: implement `data.assumptions.formula` exactly.
-  - projected = credits_consumed / active_users * expected_users * target_adoption_pct / 100 * (1 - credit_reduction_pct / 100)
-  - capacity = total_credits * plan_capacity_multiplier
-  - Return null if inputs are missing or active_users is 0.
+- Default to `data/metrik-intelligence-v3.json`, with the legacy demo as the offline fallback. `METRIK_DATA_URL` remains an explicit server-side override.
+- Check success and errors. Keep dataset scopes separate and include scope in live read cache keys.
+
+### `selectors.ts`
+
+- Join customers to `data.part5.accounts` by customer_id within preview_v2. Use value, matrix, time_to_value, diagnosis and workflows directly.
+- Always display value_evidence_type alongside value_classification. Confidence is qualitative. Show missing information and limitations. Technical success and vendor contribution cannot establish customer ROI.
+- Show null as unavailable. Rates in Part 5 use percentage points. Matrix low consumption is below 20% and high starts at 70%.
+- Workflows are hypothetical suggestions. Keep supporting evidence IDs and source URLs visible. Public references describe external precedents and remain separate from customer measurements.
+- Use part5.recurring for active MRR and counts. Keep cancelled historical payments separate. Format cents once at display.
+- Use part5.segments for cohorts, success_patterns for exploratory comparisons and negative_icp for investigations. Rank only with at least three financially matched accounts and 75% coverage in a common currency and period. Negative ICP warrants investigation.
+- `getCustomerView` joins legacy records and the scoped Part 5 account. `getValueRealisation` exposes the supplied Part 5 assessment and evidence. Missing assessments remain unavailable.
+- `projectCredits` uses credits_consumed / active_users * expected_users * target_adoption_pct / 100 * (1 - credit_reduction_pct / 100). Capacity is total_credits * plan_capacity_multiplier. Return null for missing inputs or zero active users.
 
 ### `format.ts`
 - `formatMoney(amount, meta)`: divide by 100 when `meta.money_unit === "cents"`, then format with Intl in `meta.currency`. Null in, null out.
@@ -103,18 +87,10 @@ C1 (Cedar Studio) and C2 (Atlas Works) both consumed 28,000 credits with 5 activ
 ## Pages
 
 ### Overview `/`
-- KPI cards, each linking to the filtered Intelligence view:
-  - Active monthly revenue: sum of subscription_revenue for active customers
-  - Total contribution: sum of contribution_amount for active customers (skip nulls, show how many were skipped)
-  - Revenue at risk: sum of estimated_impact where impact_type = "risk"
-  - Recoverable revenue: sum of estimated_impact where pillar = "Recover"
-  - Expansion opportunity: sum of estimated_impact where pillar = "Grow"
-  - Accounts needing a data check: count where pillar = "Data check"
-- Hero "Same credit burn, opposite meaning":
-  - Side-by-side comparison of C1 Cedar Studio and C2 Atlas Works: same credits consumed and active users, opposite success rate, credits per success and contribution.
-  - Scatter chart of all customers: x = credits consumed, y = success rate, colour = pillar. Customers with unknown success rate appear in a separate "Unknown" strip. Clicking a point opens the customer.
-- Contribution by customer: horizontal bar chart, sorted, negative bars in rose.
-- Priority actions: recommendations sorted by `meta.priority_order`, then estimated_impact descending, top 8. Each shows pillar badge, customer, reasoning, impact, evidence chip and a link.
+
+- Lead with the Cedar Studio and Atlas Works comparison. Show value classification with its evidence type, success bars, credits per success and contribution.
+- Use scoped recurring revenue and counts in the metric strip. Keep historical cancelled revenue separate.
+- Keep the pillar row, dense priority table and compact charts. Use Part 5 assessments for value interpretation.
 
 ### Customer Brain `/customers` and `/customers/[id]`
 - List: table with name, industry, status, segment, burn signal, success rate, credits per success, contribution and pillar. Search box, filters (status, industry, pillar), sortable columns. Clicking a row opens the detail page.
@@ -123,7 +99,7 @@ C1 (Cedar Studio) and C2 (Atlas Works) both consumed 28,000 credits with 5 activ
   - "Original intention vs reality": expected users vs active users, adoption bar, credits used out of total.
   - Value signal: success rate, tasks successful and failed, credits per success, burn signal with a plain-language explanation.
   - Profitability: revenue minus infrastructure minus support equals contribution (small waterfall or stacked bar), plus margin.
-  - Value Realisation (compact, one card with six small groups): reasons to stay, reasons to leave, value indicators, unresolved friction, workflow suggestions (each with evidence chips) and recommended next actions. Uses `getValueRealisation`. Show a small "Derived from usage data" or "From Metrik intelligence" label based on `source`. Empty groups show "Nothing found yet", not invented text.
+  - Value Realisation: show the Part 5 value classification and evidence type, indicators, missing information and limitations. Show matrix, time to value, diagnosis and hypothetical workflow suggestions with evidence and source URLs. Display unavailable for missing fields.
   - Behavioural timeline: vertical timeline of events (discovery, usage, evidence, recommendation) with date and icon.
   - Recommendation card: action, pillar, priority, impact, reasoning and evidence. Each evidence item has the anchor `#evidence-{evidence_id}` and is highlighted when the URL targets it.
   - Button "Ask Metrik about this customer" opens the panel with this customer as context.
@@ -132,7 +108,7 @@ C1 (Cedar Studio) and C2 (Atlas Works) both consumed 28,000 credits with 5 activ
 - Tabs: Protect, Recover, Grow, Data check, each with count and total impact.
 - Query params `?pillar=` (slugs: protect, recover, grow, data-check) and `?priority=` (high, medium, low).
 - Cards: customer, action, reasoning, priority, estimated impact, evidence chips, link to the customer. Each card can expand to show that customer's compact Value Realisation (top reason to stay or leave, top friction, top workflow suggestion).
-- Above the tabs, a compact "Value Realisation" strip from `getPortfolioValueRealisation`: why customers stay vs why they leave, with counts and links to example customers. No separate page.
+- Above the tabs, show scoped Part 5 value indicators with evidence types, counts and links to example customers. Avoid treating indicators as verified retention outcomes.
 
 ### Reverse ICP (ideal customer profile) `/reverse-icp`
 - Segment cards: name, segment_type badge (reverse_icp = "Target more", negative_icp = "Fix or avoid", recovery_candidate = "Win back"), sample size, average revenue, average contribution margin (this field is already a percentage, 70.53 means 70.53%), and the limitations text shown visibly.
@@ -154,36 +130,18 @@ C1 (Cedar Studio) and C2 (Atlas Works) both consumed 28,000 credits with 5 activ
 
 ## Ask Metrik panel
 
-- An expandable right-side panel on every page, not a separate page.
-- Open and close from the header button, a floating button and Ctrl+J. Esc closes it. On desktop it pushes the content (about 420px wide). Below 1024px it overlays as a sheet. Open state persists across navigation. The dashboard stays usable while an answer streams.
-- Context awareness: derive context from the current route (page name, customer_id from `/customers/[id]`, pillar from the query). Show a chip such as "Viewing: Atlas Works (C2)" that the user can clear. Send the context with every request.
-- Suggested questions: 3 or 4 per page. On a customer page they use the customer name, for example "Why is Atlas Works flagged?", "Is Atlas Works getting value from its credits?", "What should Atlas Works automate first?", "Draft a note for the account owner". On Overview, Intelligence and Reverse ICP include "Why do our best customers stay?" and "Why do customers leave?".
-- Messages: user and assistant bubbles, streaming text with a cursor, Stop button, error state with Retry, auto-scroll that pauses when the user scrolls up.
-- Evidence references: chips under an answer, for example "V1 · 68 of 100 tasks failed." Clicking one goes to `/customers/{customer_id}#evidence-{evidence_id}` and highlights it.
-- Action buttons under an answer:
-  - `navigate`: go to `href`
-  - `ask`: send `question` as a follow-up
-  - `draft_message`: show an editable draft card in the panel with a Copy button. It never sends anything.
-- Conversation history: list of past conversations (title from the first question, last updated time), New chat, switch and delete. Store it in localStorage, wrapped in try/catch.
-- Components talk only to `src/lib/chat/client.ts`, which POSTs to `/api/chat` and parses the NDJSON stream from `API_CONTRACT.md`.
-- `src/app/api/chat/route.ts`: if `process.env.METRIK_AGENT_URL` is set, forward the request body there and stream the response back unchanged. Otherwise use the mock agent.
-- `src/lib/chat/mock-agent.ts`: a data-driven mock that answers from the real JSON. It streams text word by word (about 20 ms per word), then sends an evidence event, an actions event and done. Intents:
-  - customer in context: explain that customer (burn signal, success rate, contribution, recommendation)
-  - "risk" or "churn": top Protect accounts by impact
-  - "expand" or "upsell": top Grow accounts
-  - "recover" or "win back": Recover accounts
-  - "segment" or "ICP": segments summary
-  - "prospect", "outbound" or "intro": warm paths
-  - "missing" or "data": Data check accounts
-  - "stay" or "best customers": reasons to stay from `getPortfolioValueRealisation`
-  - "leave": reasons to leave from `getPortfolioValueRealisation`
-  - "automate" (with a customer in context): the top workflow suggestion from `getValueRealisation`, with its evidence
-  - anything else: portfolio summary
-  - Always cite real evidence_ids from the data.
+- Follow `handoff/docs/chat-wire.md`. Use `src/types/chat.ts` and `chatTransport` from `src/lib/integrations/chat-transport.ts`. POST to /api/chat using AI SDK UI message v1 SSE.
+- Send dataset_scope on every request. preview_v2 contains the 24 dashboard accounts, synthetic the separate fixtures and public_research the public evidence. Never merge scopes.
+- Start a fresh chat ID and transport when mode or scope changes. Abort the previous stream and clear messages, activity, citations and actions.
+- Retain data-trace for correlation. Upsert data-activity by event_id and show status, label, duration and results. Append text-delta as plain text. Handle data-citation, data-action, data-status and finish. Discard interrupted responses and offer retry.
+- Show the Synthetic demo badge always. Show Live only after data-status reports live_ai. Label deterministic_fallback and unavailable accurately.
+- Resolve citations and action references within their scope. Only link supplied source URLs. Distinguish public precedents, synthetic evidence and hypothetical simulations. Actions require a deliberate click and never execute external operations.
+- Consultant mode requires synthetic_demo true and preview_v2, binds C1 and excludes analyst data. See the consultant handoff for estimates and navigation.
+- METRIK_API_URL rewrites /api/* to the backend without buffering SSE. Without it, /api/chat replays local captures with deterministic_fallback status and provides a generic fallback.
 
 ## Demo path (optimise for this)
 
-Overview hero (C1 vs C2) -> click Atlas Works -> Value Realisation, timeline and evidence -> Ask Metrik "Why is Atlas Works flagged?" with a streaming answer and an evidence chip -> Intelligence, Protect tab -> Reverse ICP shows Software as negative ICP -> Outbound draft with warm path and Approve -> Simulator for C2.
+Overview hero (C1 vs C2) -> click Atlas Works -> Value Realisation, timeline and evidence -> Ask Metrik "Why is Atlas Works flagged?" with a streaming answer and an evidence chip -> Intelligence, Protect tab -> Reverse ICP shows Software as an investigation candidate -> Outbound draft with warm path and Approve -> Simulator for C2.
 
 ## Phases
 

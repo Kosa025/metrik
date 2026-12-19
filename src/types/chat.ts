@@ -97,6 +97,7 @@ export type ChatParts = {
   status: {
     mode: "live_ai" | "deterministic_fallback" | "unavailable";
     code?: string;
+    capture_kind?: string;
     selected_customer_id?: string;
   };
 };

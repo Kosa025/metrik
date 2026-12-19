@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ChatRequest } from "@/types/chat";
-import comparison from "@/lib/chat/fixtures/comparison.json";
-import onboarding from "@/lib/chat/fixtures/onboarding-recheck.json";
-import capacity from "@/lib/chat/fixtures/capacity-recheck.json";
+import { recordedEvents } from "@/lib/chat/recorded-example";
 import snapshot from "../../../../data/metrik-intelligence-v3.json";
 
 export const runtime = "nodejs";
@@ -27,28 +25,9 @@ export async function POST(request: Request) {
     (turn.mode === "customer_consultant" && turn.selected_customer_id !== "C1"))) return failure("INVALID_CUSTOMER", 404);
   if (turn.selected_segment_id && (turn.dataset_scope !== "preview_v2" ||
     !snapshot.data.part5.segments.some(s => s.segment_id === turn.selected_segment_id))) return failure("INVALID_SEGMENT", 404);
-  const question = turn.messages.at(-1)?.content ?? "";
-  const eligible = turn.dataset_scope === "preview_v2";
-  const consultantExample = eligible && (!turn.selected_customer_id || turn.selected_customer_id === "C1");
-  const capture = eligible && turn.mode === "internal_analyst" && /compare/i.test(question) ? comparison
-    : consultantExample && /capacity|20 employees|support.*employees/i.test(question) ? capacity
-    : consultantExample && /automate|onboarding/i.test(question) ? onboarding : null;
   const conversation = turn.conversation_id ?? randomUUID();
   const trace = randomUUID();
-  const events: Record<string, unknown>[] = capture ? capture.events.map(event => {
-    if (event.type === "start") return {...event, messageId: randomUUID()};
-    if (event.type === "data-trace") return {type:"data-trace",data:{trace_id:trace,conversation_id:conversation,dataset_scope:turn.dataset_scope}};
-    if (event.type === "data-status") return {type:"data-status",data:{mode:"deterministic_fallback",code:"REPLAYED_CAPTURE",...(turn.mode === "customer_consultant" ? {selected_customer_id:"C1"} : {})}};
-    return event;
-  }) : [
-    {type:"start",messageId:randomUUID()},
-    {type:"data-trace",data:{trace_id:trace,conversation_id:conversation,dataset_scope:turn.dataset_scope}},
-    {type:"text-start",id:"text-1"},
-    {type:"text-delta",id:"text-1",delta:"This synthetic demo can replay a Cedar Studio and Atlas Works comparison, or a customer consultant onboarding or capacity example. Connect the backend for other questions."},
-    {type:"text-end",id:"text-1"},
-    {type:"data-status",data:{mode:"deterministic_fallback",code:"NO_VERIFIED_RESULT"}},
-    {type:"finish"}
-  ];
+  const events = recordedEvents(turn, conversation, trace);
   const encoder = new TextEncoder();
   let cancelled = false;
   const stream = new ReadableStream<Uint8Array>({

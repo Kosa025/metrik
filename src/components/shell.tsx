@@ -30,13 +30,13 @@ export function Shell({children,meta}:{children:React.ReactNode;meta:Meta}) {
   return <div className="shell">
     <a href="#main-content" className="sr-only focus:not-sr-only">Skip to content</a>
     <aside className="sidebar">
-      <Link href="/" className="flex items-center gap-3 px-2 mb-7"><span className="flex items-center justify-center text-indigo-400 w-7 h-7"><Layers size={21}/></span><span className="text-xl font-bold tracking-tight">Metrik</span></Link>
+      <Link href="/" className="flex items-center gap-3 px-2 mb-7"><span className="flex items-center justify-center text-indigo-400 w-7 h-7"><Layers size={21}/></span><span className="text-lg font-semibold tracking-tight">Metrik</span></Link>
       <nav aria-label="Main navigation">{links.map(([href,label,Icon]) => <Link key={href} href={href} className={`navlink ${path === href || (href !== "/" && path.startsWith(href+"/")) ? "active" : ""}`}><Icon size={17} aria-hidden="true"/>{label}</Link>)}</nav>
-      <div className="mt-12 px-3 text-xs muted">AI Customer Brain</div>
+      <div className="sidebar-footer"><span>Period</span><strong>{meta.period ?? "Missing data"}</strong><span>Data source</span><strong>{meta.data_origin ?? "Missing data"}</strong></div>
     </aside>
     <div className="workspace">
       <header className="topbar"><h1 className="font-semibold text-lg">{title}</h1><div className="flex items-center gap-3 flex-wrap">
-        <span className="text-sm muted">{meta.period ?? "Missing data"}</span>
+
         {meta.data_origin === "synthetic" && <span className="pill bg-zinc-800 text-zinc-400">Synthetic data</span>}
         <button className="primary" aria-expanded={open} onClick={()=>setOpen(!open)}><Sparkles size={15} aria-hidden="true"/> Ask Metrik <kbd className="text-xs muted">Ctrl+J</kbd></button>
       </div></header>

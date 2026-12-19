@@ -1,64 +1,86 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { getMetrikData } from "@/lib/metrik/data";
 import { getAllCustomerViews, getOverviewTotals } from "@/lib/metrik/selectors";
 import { formatMoney, formatNumber, formatPercent } from "@/lib/metrik/format";
 import { Value, Pillar } from "@/components/common";
 import { OverviewCharts } from "@/components/overview-charts";
+
 export default async function Overview() {
   const {data,meta} = await getMetrikData();
-  const views = getAllCustomerViews(data), totals = getOverviewTotals(data);
+  const views = getAllCustomerViews(data);
+  const totals = getOverviewTotals(data);
   const money = (n:number|null|undefined)=>formatMoney(n,meta);
-  const kpis = [
-    ["Active monthly revenue",money(totals.revenue),"","Active subscriptions"],
-    ["Total contribution",money(totals.contribution),"",`${totals.skipped} missing records skipped`],
-    ["Revenue at risk",money(totals.risk),"protect","Revenue exposure"],
-    ["Recoverable revenue",money(totals.recover),"recover","Recovery opportunity"],
-    ["Expansion opportunity",money(totals.grow),"grow","Growth opportunity"],
-    ["Accounts needing a data check",formatNumber(totals.checks),"data-check","Incomplete signals"]
+  const compact = (n:number|null|undefined) => {
+    if (n == null || !meta.currency) return null;
+    return new Intl.NumberFormat("en-US",{style:"currency",currency:meta.currency,notation:"compact",maximumFractionDigits:1}).format(n/(meta.money_unit==="cents"?100:1));
+  };
+  const signed = (n:number|null|undefined) => n == null ? null : (n>0?"+":"") + (money(n)?.replace(/\.00$/,"") ?? "Missing data");
+  const pair = ["C1","C2"].map(id=>views.find(v=>v.customer.customer_id===id));
+  const same = pair[0]?.usage?.credits_consumed != null && pair[0]?.usage?.credits_consumed === pair[1]?.usage?.credits_consumed;
+  const verdict = same && pair.every(v=>v?.profitability?.contribution_amount != null)
+    ? `Same ${formatNumber(pair[0]?.usage?.credits_consumed)} credits. ${signed(pair[0]?.profitability?.contribution_amount)} vs ${signed(pair[1]?.profitability?.contribution_amount)}.`
+    : "Compare credit consumption with customer contribution.";
+  const metrics = [
+    ["Active monthly revenue",compact(totals.revenue),"Active subscriptions"],
+    ["Total contribution",compact(totals.contribution),`${totals.skipped} missing records skipped`],
+    ["Revenue at risk",compact(totals.risk),"Monthly exposure"],
+    ["Data checks",formatNumber(totals.checks),"Accounts with missing signals"]
   ];
-  const actions = [...data.recommendations].sort((a,b)=>{
-    const order = meta.priority_order ?? ["high","medium","low"];
-    const rank = (p:string|null)=>{const i=order.indexOf(p ?? "");return i<0?order.length:i;};
-    return rank(a.priority)-rank(b.priority) || (b.estimated_impact ?? -Infinity)-(a.estimated_impact ?? -Infinity);
-  }).slice(0,8);
-  return <>
-    <div className="mb-6">
-
-      <p className="muted mt-2">Customer value, profitability and the actions that matter most.</p></div>
-    <section className="kpis">{kpis.map(([label,value,pillar,caption])=><Link key={label} href={"/intelligence"+(pillar?"?pillar="+pillar:"")} className="panel p-3 hover:border-indigo-400">
-      <div className="text-xs font-medium muted">{label}</div><div className="text-xl font-semibold tracking-tight mt-2"><Value value={value}/></div>
-      <div className="text-xs muted mt-2">{caption}</div></Link>)}</section>
-    <section className="panel p-4 mt-6">
-
-      <h2 className="text-base font-semibold">Same credit burn, opposite meaning</h2>
-      <p className="muted text-sm mt-1 mb-4">The same consumption can reflect successful work or costly failures.</p>
-      <div className="compare">{["C1","C2"].map(id=>{
-        const v=views.find(x=>x.customer.customer_id===id);
-        if (!v) return <Value key={id} value={null}/>;
-        return <Link key={id} href={"/customers/"+id} className="rounded-lg border border-zinc-800 p-3 hover:border-indigo-400">
-          <div className="flex justify-between items-center"><span className={`pill ${id==="C1"?"grow":"protect"}`}>{id==="C1"?"Value realised":"Workflow struggle"}</span><ArrowUpRight size={17} className="muted"/></div>
-          <h3 className="text-base font-semibold mt-3">{v.customer.display_name ?? "Missing data"}</h3>
-          <div className="grid grid-cols-2 gap-3 mt-4 text-sm">
-            {[
-              ["Credits consumed",formatNumber(v.usage?.credits_consumed)],
-              ["Active users",formatNumber(v.usage?.active_users)],
-              ["Success rate",formatPercent(v.successRate)],
-              ["Credits per success",formatNumber(v.creditsPerSuccess)],
-              ["Contribution",money(v.profitability?.contribution_amount)]
-            ].map(([label,value])=><div key={label}><div className="muted text-xs">{label}</div><div className={`font-semibold mt-1 ${label==="Contribution" && (v.profitability?.contribution_amount ?? 0)<0?"text-rose-400":""}`}><Value value={value}/></div></div>)}
-          </div>
-        </Link>;
-      })}</div>
+  const pillars = [
+    ["Grow","grow","Expand successful workflows"],
+    ["Protect","protect","Address revenue risk"],
+    ["Recover","recover","Revisit cancelled accounts"],
+    ["Data check","data-check","Resolve missing signals"]
+  ];
+  const order = meta.priority_order ?? ["high","medium","low"];
+  const rank = (p:string|null)=>{const i=order.indexOf(p??"");return i<0?order.length:i;};
+  const seen = new Set<string>();
+  const actions = [...data.recommendations].sort((a,b)=>rank(a.priority)-rank(b.priority) || (b.estimated_impact??-Infinity)-(a.estimated_impact??-Infinity))
+    .filter(r=>{if(seen.has(r.customer_id)) return false;seen.add(r.customer_id);return true;}).slice(0,8);
+  return <div className="overview">
+    <section className="panel hero">
+      <h2>Same credit burn, opposite meaning</h2>
+      <p className="verdict">{verdict}</p>
+      <div className="hero-pair">{pair.map((v,i)=>v ? <Link key={v.customer.customer_id} href={`/customers/${v.customer.customer_id}`} className="hero-account">
+        <div className="flex items-center gap-2 flex-wrap"><h3>{v.customer.display_name ?? "Missing data"}</h3><span className="pill status-badge">{v.customer.customer_status ?? "Missing data"}</span></div>
+        <div className="rate-line"><span>Success rate</span><strong><Value value={formatPercent(v.successRate)}/></strong></div>
+        <RateBar rate={v.successRate}/>
+        <div className="hero-stats"><div><span>Credits per success</span><strong><Value value={formatNumber(v.creditsPerSuccess)}/></strong></div>
+          <div><span>Contribution</span><strong className={`money-${(v.profitability?.contribution_amount??0)<0?"negative":"positive"}`}><Value value={money(v.profitability?.contribution_amount)}/></strong></div></div>
+      </Link> : <div key={i} className="hero-account"><Value value={null}/></div>)}</div>
     </section>
-    <div className="mt-5"><OverviewCharts rows={views.map(v=>({id:v.customer.customer_id,currency:meta.currency,name:v.customer.display_name ?? v.customer.customer_id,credits:v.usage?.credits_consumed ?? null,rate:v.successRate==null?null:v.successRate*100,pillar:v.recommendations[0]?.pillar ?? null,contribution:v.profitability?.contribution_amount == null?null:v.profitability.contribution_amount/(meta.money_unit==="cents"?100:1)}))}/></div>
-    <section className="panel p-4 mt-5"><h2 className="text-base font-semibold">Priority actions</h2><p className="muted text-sm mt-1 mb-4">Recommended work ordered by priority and estimated impact.</p>
-      {actions.length ? actions.map(r=><div key={r.recommendation_id} className="border-t border-zinc-800 py-4 flex justify-between gap-4">
-        <div><Pillar pillar={r.pillar}/><Link className="font-semibold ml-2 hover:underline" href={"/customers/"+r.customer_id}>{views.find(v=>v.customer.customer_id===r.customer_id)?.customer.display_name ?? r.customer_id}</Link>
-          <p className="text-sm mt-2">{r.reasoning ?? "Missing data"}</p>
-          {r.evidence_ids?.map(id=><Link key={id} className="pill bg-zinc-800 mr-1 mt-2" href={`/customers/${r.customer_id}#evidence-${id}`}>{id}</Link>)}
-        </div><div className="text-right text-sm"><Value value={money(r.estimated_impact)}/><Link href={"/customers/"+r.customer_id} className="block text-indigo-400 mt-2">View customer ↗</Link></div>
-      </div>) : <p className="muted">No recommendations yet.</p>}
+    <section className="panel metric-strip" aria-label="Portfolio metrics">{metrics.map(([label,value,sub])=><Link key={label} href="/intelligence" className="metric-item">
+      <span>{label}</span><strong><Value value={value}/></strong><small>{sub}</small>
+    </Link>)}</section>
+    <section className="panel pillar-row" aria-label="Pillar summary">{pillars.map(([name,cls,meaning])=>{
+      const records=data.recommendations.filter(r=>r.pillar===name);
+      const amounts=records.flatMap(r=>r.estimated_impact==null?[]:[r.estimated_impact]);
+      const amount=amounts.length?amounts.reduce((a,b)=>a+b,0):null;
+      return <Link key={name} href={`/intelligence?pillar=${cls}`} className="pillar-item">
+        <div className="flex items-center gap-2"><i className={`dot ${cls}`}/><strong>{name}</strong></div>
+        <div className="pillar-amount"><Value value={compact(amount)}/> <small>{new Set(records.map(r=>r.customer_id)).size} customers</small></div>
+        <small>{meaning}</small>
+      </Link>;
+    })}</section>
+    <section className="panel attention">
+      <div className="section-heading"><h2>Needs attention</h2><Link href="/intelligence">View intelligence</Link></div>
+      {actions.length ? <div className="table-scroll"><table><thead><tr>{["Customer","Pillar","Credits","Success rate","Contribution","Suggested action"].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+        <tbody>{actions.map(r=>{
+          const v=views.find(x=>x.customer.customer_id===r.customer_id);
+          return <tr key={r.recommendation_id}>
+            <td><Link className="row-link" href={`/customers/${r.customer_id}`}>{v?.customer.display_name ?? r.customer_id}</Link></td>
+            <td><Pillar pillar={r.pillar}/></td><td><Value value={formatNumber(v?.usage?.credits_consumed)}/></td>
+            <td><div className="table-rate"><RateBar rate={v?.successRate ?? null}/><span><Value value={formatPercent(v?.successRate)}/></span></div></td>
+            <td className={(v?.profitability?.contribution_amount??0)<0?"money-negative":""}><Value value={money(v?.profitability?.contribution_amount)}/></td>
+            <td className="action-text">{r.reasoning ?? "Missing data"}</td>
+          </tr>;
+        })}</tbody></table></div> : <p className="muted p-4">No recommendations yet.</p>}
     </section>
-  </>;
+    <OverviewCharts currency={meta.currency} rows={views.map(v=>({id:v.customer.customer_id,name:v.customer.display_name ?? v.customer.customer_id,
+      credits:v.usage?.credits_consumed??null,rate:v.successRate==null?null:v.successRate*100,
+      pillar:v.recommendations[0]?.pillar??null,contribution:v.profitability?.contribution_amount==null?null:v.profitability.contribution_amount/(meta.money_unit==="cents"?100:1)}))}/>
+  </div>;
+}
+function RateBar({rate}:{rate:number|null}) {
+  return rate==null ? <Value value={null}/> : <span className="rate-track" role="meter" aria-label="Success rate" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(rate*100)}><span className={rate>=.85?"healthy":rate<.5?"at-risk":"recoverable"} style={{width:Math.min(100,Math.max(0,rate*100))+"%"}}/></span>;
 }

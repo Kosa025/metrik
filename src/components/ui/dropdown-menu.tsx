@@ -1,0 +1,1 @@
+export function DropdownMenu({label,children}:{label:string;children:React.ReactNode}) { return <details className="relative"><summary className="cursor-pointer">{label}</summary><div className="panel absolute z-10 p-2">{children}</div></details>; }

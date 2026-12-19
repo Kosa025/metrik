@@ -1,0 +1,2 @@
+import { cn } from "@/lib/utils";
+export function Sheet({className,...props}:React.DialogHTMLAttributes<HTMLDialogElement>) { return <dialog className={cn("fixed inset-y-0 right-0 m-0 h-full border-l border-zinc-200 bg-white p-6",className)} {...props}/>; }

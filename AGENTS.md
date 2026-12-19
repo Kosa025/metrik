@@ -77,14 +77,14 @@ C1 (Cedar Studio) and C2 (Atlas Works) both consumed 28,000 credits with 5 activ
 
 ## Design
 
-- Goal: looks like a premium product at the level of Linear, Vercel or Stripe dashboards, not a template. Calm, information-dense, very readable on a projector.
-- Light theme by default. Neutral zinc base, one accent colour (indigo). Geist font. Use `tabular-nums` for all numbers.
-- Pillar colours, the same everywhere (badges, chart points, chips): Grow = emerald, Protect = amber, Recover = sky, Data check = violet. Negative money = rose.
-- Cards with subtle borders, no heavy shadows, no rainbow gradients, no emoji.
-- Every chart has a title, a one-line takeaway sentence above it, axis labels and a tooltip.
+- Dark theme only. Use zinc-950 for the background, zinc-900 for surfaces, 1px zinc-800 borders, zinc-100 text and zinc-400 labels. Use indigo-400 sparingly.
+- No shadows or gradients. Maximum corner radius 8px. Section titles 15–16px, labels 12–13px, compact badges around 20px tall. Use Geist and tabular numerals.
+- Use emerald-400 for Grow, amber-400 for Protect, sky-400 for Recover, violet-400 for Data check and rose-400 for negative values.
+- Keep spacing compact. Use the header page title without uppercase eyebrows. Slim navigation uses 14px items and unboxed icons. Ask Metrik uses a plain bordered button with a Ctrl+J hint.
+- Every chart has a title, a one-line takeaway, axis labels and a dark tooltip. Highlight C1 and C2 in the credit scatter chart.
 - Header shows the period from `meta.period` and a small "Synthetic data" badge from `meta.data_origin`.
 - Every page has loading (skeleton), empty and error states.
-- Desktop first (1440px). It must still work at 1280px and 768px.
+- Desktop first at 1440px. Support 1280px and 768px.
 
 ## Performance (Vercel rules)
 
@@ -192,3 +192,21 @@ Overview hero (C1 vs C2) -> click Atlas Works -> Value Realisation, timeline and
 4. Intelligence and Reverse ICP.
 5. Outbound and Simulator.
 6. Polish: consistency across pages, responsive checks, empty and error states, keyboard access, and a README explaining how to run it and how to switch to the real backend (METRIK_DATA_URL, METRIK_AGENT_URL).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

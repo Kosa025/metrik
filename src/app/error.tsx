@@ -1,2 +1,6 @@
 ﻿"use client";
-export default function ErrorPage({reset}:{error:Error;reset:()=>void}) { return <section className="panel p-8"><h2 className="font-semibold">Unable to load Metrik</h2><p className="muted my-3">Dashboard data is currently unavailable.</p><button className="primary" onClick={reset}>Try again</button></section>; }
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+export default function ErrorPage({reset}:{error:Error;reset:()=>void}) {
+  return <Card className="gap-4 shadow-none"><CardHeader><CardTitle>Unable to load Metrik</CardTitle><CardDescription>Dashboard data is currently unavailable.</CardDescription></CardHeader><CardContent><Button variant="outline" onClick={reset}>Try again</Button></CardContent></Card>;
+}

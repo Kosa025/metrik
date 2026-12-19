@@ -1,7 +1,14 @@
+﻿import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
 export function Value({value}:{value:string|null|undefined}) {
-  return value == null ? <span className="pill bg-zinc-800 text-zinc-400">Missing data</span> : <>{value}</>;
+  return value == null ? <Badge variant="outline" className="text-muted-foreground"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-muted-foreground"/>Missing data</Badge> : <>{value}</>;
 }
+
 export function Pillar({pillar}:{pillar:string|null|undefined}) {
-  const cls = pillar?.toLowerCase().replace(/ /g,"-");
-  return pillar ? <span className={`pill ${["grow","protect","recover","data-check"].includes(cls ?? "") ? cls : "bg-zinc-800"}`}>{pillar}</span> : <Value value={null}/>;
+  const colors:Record<string,string> = {
+    Grow:"text-emerald-400/80", Protect:"text-amber-400/80",
+    Recover:"text-sky-400/80", "Data check":"text-violet-400/80"
+  };
+  return pillar ? <Badge variant="outline"><span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full bg-current", colors[pillar])}/>{pillar}</Badge> : <Value value={null}/>;
 }

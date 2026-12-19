@@ -1,1 +1,4 @@
-﻿export default function Loading() { return <div className="panel p-8 animate-pulse"><div className="h-6 w-48 bg-zinc-200 rounded"/><div className="h-24 bg-zinc-100 rounded mt-6"/></div>; }
+﻿import { Skeleton } from "@/components/ui/skeleton";
+export default function Loading() {
+  return <div className="flex flex-col gap-6" aria-label="Loading dashboard" aria-busy="true"><Skeleton className="h-56 w-full"/><Skeleton className="h-16 w-full"/><Skeleton className="h-72 w-full"/></div>;
+}

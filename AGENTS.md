@@ -61,15 +61,12 @@ C1 (Cedar Studio) and C2 (Atlas Works) both consumed 28,000 credits with 5 activ
 
 ## Design
 
-- Dark theme only. Zinc-950 background, zinc-900 surfaces, 1px zinc-800 borders, zinc-100 text and zinc-400 labels. Geist, 13px base and tabular numerals.
-- Use indigo-400 for links and focus. Use emerald for healthy values, amber for risk, sky for recovery, violet for data issues and rose for losses. Keep colour semantic.
-- No shadows or gradients. Maximum corner radius 8px. Section titles 15–16px, labels 12–13px, compact inline badges. Use 24px page padding and a 1400px maximum content width.
-- Lead the Overview with one story. Use a two-column customer comparison, a shared verdict and thin success bars.
-- Group portfolio metrics in a divided strip. Use a four-column pillar row with amounts, customer counts and short descriptions.
-- Use dense tables for priority work with 40px rows, visible column headings, keyboard-accessible customer links and row hover states.
-- Place compact charts side by side where space permits. Include titles, axis labels, values and accessible data descriptions. Highlight the comparison customers.
-- Use a 220px sidebar with a left accent line for the active item and a period and data-source footer. Support 1280px and 768px layouts.
-- Keep loading, empty and error states. Use visible focus styles and respect reduced motion.
+- Use shadcn's default neutral dark theme and CSS variables. Use the official components in `src/components/ui` for controls, surfaces, tables, tabs, sheets, sidebar, charts and other primitives. Compose them for product-specific UI.
+- Use 12px muted labels, 14px body text, 16px section titles and 20px key numbers. Use tabular numerals, 24px page padding and a 1400px maximum content width.
+- Use outline badges with fixed-size, non-shrinking dots. Semantic status colors appear only in dots or text at approximately 80% opacity. Use emerald-400 for healthy, amber-400 for risk, sky-400 for recovery, violet-400 for data issues and rose-400 for losses.
+- Lead Overview with the two-customer comparison, a borderless row of four metrics and the Needs attention table. Put All, Grow, Protect, Recover and Data check tabs above the table with counts and amounts. Place both charts in a collapsed Charts section below it.
+- Use 150-250ms ease-out transitions for hover and focus feedback. Slide the Ask Metrik sheet in, transition investigation status and streamed text subtly, count up hero numbers once and animate charts once. Avoid looping or decorative motion and respect reduced motion.
+- Keep layouts stable, controls keyboard accessible and focus visible. Support 1280px and 768px layouts. Preserve loading, empty and error states.
 
 ## Performance (Vercel rules)
 
@@ -90,7 +87,7 @@ C1 (Cedar Studio) and C2 (Atlas Works) both consumed 28,000 credits with 5 activ
 
 - Lead with the Cedar Studio and Atlas Works comparison. Show value classification with its evidence type, success bars, credits per success and contribution.
 - Use scoped recurring revenue and counts in the metric strip. Keep historical cancelled revenue separate.
-- Keep the pillar row, dense priority table and compact charts. Use Part 5 assessments for value interpretation.
+- Use pillar tabs above the priority table and a collapsed Charts section below it. Use Part 5 assessments for value interpretation.
 
 ### Customer Brain `/customers` and `/customers/[id]`
 - List: table with name, industry, status, segment, burn signal, success rate, credits per success, contribution and pillar. Search box, filters (status, industry, pillar), sortable columns. Clicking a row opens the detail page.
